@@ -1,17 +1,21 @@
 """Draws frame.svg and frame-phone.svg: what fits in a single frame at 60 Hz. Every block is one of the thing.
 
-uv run --with fonttools --with brotli --with uharfbuzz frame.py archivo-latin-standard-normal.woff2"""
-import io, sys
+uv run --with fonttools --with brotli --with uharfbuzz frame.py archivo-latin-standard-normal.woff2
+
+hour.png is zerochart drawing an hour of BTC from 2026-12-22, 15:40 to 16:40 CET (1.79M order book changes):
+  zc -P h.ppm -g 1568x200 -a 7200 -d 2295 BTCUSDT-2026-12-22.5.zq, cropped to 1568x200, 96 colours
+zc's own work for that hour on a 1800x1000 chart (the book through every column, then the picture): 11.2 ms p50"""
+import base64, io, sys
 import uharfbuzz as hb
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 FRAME = 1 / 60                          # seconds
-KEYS = (5, 101)                         # 505: zerotype takes 33 µs for one
+TYPISTS = (12, 100)                     # 1200: zerotype takes 33 µs a key, a 300 wpm typist presses 25 a second
 DAYS = (7, 51)                          # 357: zerobt does 30.9M bars a second, a day is 1440
 CHARTS = 4                              # Depth pans at 240 fps
-assert KEYS[0] * KEYS[1] == int(FRAME / 33e-6) and DAYS[0] * DAYS[1] == int(30.9e6 * FRAME / 1440)
+assert TYPISTS[0] * TYPISTS[1] == int(1 / 33e-6 / (300 * 5 / 60)) // 100 * 100 and DAYS[0] * DAYS[1] == int(30.9e6 * FRAME / 1440)
 
 # One look with its own background. GitHub only knows one light and one dark picture, not a phone one of each.
 COLORS = dict(screen="#0d1117", edge="#2b3440", ink="#e9edf1", soft="#9ba7b4", pane="#1f2833", down="#66727f",
@@ -67,6 +71,13 @@ def blocks(y, w, h, grid, c):
     return f'<path stroke="{c["mark"]}" stroke-width="{num(tall - gap)}" stroke-dasharray="{pitch - gap:.4f} {gap}" d="{d}"/>'
 
 
+HOUR = base64.b64encode(open("hour.png", "rb").read()).decode()
+
+
+def heatmap(y, w, h, c):
+    return f'<image x="0" y="{num(y)}" width="{num(w)}" height="{num(h)}" preserveAspectRatio="none" href="data:image/png;base64,{HOUR}"/>'
+
+
 def charts(y, w, h, c):
     gap = w / 60
     one = (w + gap) / CHARTS
@@ -96,7 +107,10 @@ def draw(full, pad, phone):
            f'<path fill="{c["ink"]}" d="M1 11l10-3.5v7zM{w - 1} 11l-10-3.5v7z"/>', label]
     y = 68
     for name, does, each, h, lane in (
-            ("zerotype", "puts 500 keypresses on the screen", "a block is a keypress", 40, lambda y, h: blocks(y, w, h, KEYS, c)),
+            ("zerochart", "draws an hour of Bitcoin's order book", "1.8M changes in 11 ms", round(w * 200 / 1568),
+             lambda y, h: heatmap(y, w, h, c)),
+            ("zerotype", "could keep up with 1,000 world-record typists", "a block is one at 300 wpm", 48,
+             lambda y, h: blocks(y, w, h, TYPISTS, c)),
             ("zerobt", "backtests almost a year of 1-minute BTC bars", "a block is a day", 52, lambda y, h: blocks(y, w, h, DAYS, c)),
             ("Depth", "draws a chart with 1M candles, 4 times", "240 fps", 60, lambda y, h: charts(y, w, h, c))):
         p, nw = text(name, 0, y, 20, WIDE, c["ink"])
